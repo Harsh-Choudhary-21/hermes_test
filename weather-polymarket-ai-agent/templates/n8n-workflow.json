@@ -1,0 +1,154 @@
+{
+  "name": "Weather Polymarket Agent Workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "triggerTimes": [
+          {
+            "mode": "everyHours",
+            "value": 3
+          }
+        ]
+      },
+      "name": "Cron Trigger",
+      "type": "n8n-nodes-base.cron",
+      "typeVersion": 1,
+      "position": [
+        250,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "run",
+        "actorId": "apify/weather-scraper",
+        "runInput": {
+          "location": "{{ $json.location }}",
+          "forecastHours": 24
+        }
+      },
+      "name": "Get Weather Data",
+      "type": "n8n-nodes-base.apify",
+      "typeVersion": 1,
+      "position": [
+        650,
+        100
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "run",
+        "actorId": "apify/polymarket-scraper",
+        "runInput": {
+          "query":query": "weather temperature precipitation"
+        }
+      },
+      "name": "Get Polymarket Data",
+      "type": "n8n-nodes-base.apify",
+      "typeVersion": 1,
+      "position": [
+        650,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "return [{\n  ...$json[0],\n  weatherData: $json[0],\n  polymarketData: $json[1]\n}];"
+      },
+      "name": "Combine Data",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        950,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "url": "http://your-webhook-url.com/analyze",
+        "method": "POST",
+        "jsonParameters": true,
+        "options": {}
+      },
+      "name": "Call Analysis API",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 2,
+      "position": [
+        1250,
+        200
+      ]
+    },
+    {
+      "parameters": {
+        "functionCode": "const recommendation = $json[0];\nreturn [{\n  json: {\n    recommendation: recommendation.recommendation,\n    confidence: recommendation.confidence,\n    reasoning: recommendation.reasoning,\n    timestamp: new Date().toISOString(),\n    location: $json[0].location\n  }\n}];"
+      },
+      "name": "Format Recommendation",
+      "type": "n8n-nodes-base.function",
+      "typeVersion": 1,
+      "position": [
+        1550,
+        200
+      ]
+    }
+  ],
+  "connections": {
+    "Cron Trigger": {
+      "main": [
+        [
+          {
+            "node": "Get Weather Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Weather Data": {
+      "main": [
+        [
+          {
+            "node": "Get Polymarket Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Polymarket Data": {
+      "main": [
+        [
+          {
+            "node": "Combine Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Data": {
+      "main": [
+        [
+          {
+            "node": "Call Analysis API",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Call Analysis API": {
+      "main": [
+        [
+          {
+            "node": "Format Recommendation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {},
+  "id": "1"
+}

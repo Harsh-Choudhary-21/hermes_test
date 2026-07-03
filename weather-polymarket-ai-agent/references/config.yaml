@@ -1,0 +1,67 @@
+# Weather Prediction AI Agent Configuration
+# Configuration file for the weather-polymarket-ai-agent skill
+
+# Default locations for analysis
+default_locations:
+  - name: "New York, US"
+    lat: 40.7128
+    lon: -74.0060
+  - name: "London, UK"
+    lat: 51.5074
+    lon: -0.1278
+  - name: "Tokyo, JP"
+    lat: 35.6762
+    lon: 139.6503
+  - name: "Sydney, AU"
+    lat: -33.8688
+    lon: 151.2093
+
+# Analysis parameters
+analysis:
+  forecast_hours: 24          # Hours ahead to forecast
+  climate_normal_years: 30    # Years of data to use for climate normals
+  confidence_threshold: 0.6   # Minimum confidence level for recommendations (0-1)
+
+# Polymarket market types of interest (templates)
+polymarket_markets:
+  - "Will temperature exceed X°F in [city] on [date]?"
+  - "Will there be precipitation in [city] on [date]?"
+  - "Will temperature be below freezing in [city] on [date]?"
+  - "Will temperature be above [X]°F in [city] on [date]?"
+  - "Will temperature be below [X]°F in [city] on [date]?"
+
+# Thresholds for analysis
+thresholds:
+  temperature_variance_threshold: 5.0    # Degrees from normal to consider significant
+  precipitation_probability_threshold: 0.3  # Probability above which we expect precipitation
+  extreme_wind_threshold: 25             # Wind speed (mph) considered extreme
+
+# Analysis weights (how much to weight different factors)
+weights:
+  temperature_anomaly: 0.3
+  precipitation_probability: 0.2
+  wind_speed: 0.1
+  humidity: 0.1
+  pressure_trend: 0.1
+  model_confidence: 0.2
+
+# API configuration (optional - set environment variables instead)
+# api_keys:
+#   openweather: "your_openweather_api_key_here"
+#   weatherapi: "your_weatherapi_key_here"
+#   noaa: "your_noaa_token_here"
+
+# Apify configuration (for web scraping)
+apify:
+  # Actor IDs for weather data collection (example actors - replace with actual ones)
+  weather_actor: "apify/weather-scraper"
+  historical_actor: "apify/noaa-climate-data"
+  polymarket_actor: "apify/polymarket-scraper"
+
+# Output settings
+output:
+  show_details: true
+  save_to_file: false
+  output_file: "weather_analysis.json"
+  notify_on_recommendation: false
+  notification_method: "none"  # options: none, email, slack, telegram
