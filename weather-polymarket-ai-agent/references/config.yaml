@@ -52,11 +52,21 @@ weights:
 #   noaa: "your_noaa_token_here"
 
 # Apify configuration (for web scraping)
+# Apify integration in this repo is OPT-IN.
+# Enable via env var: USE_APIFY_WEATHER_DATA=1
+# Provide dataset endpoint via env var: APIFY_WEATHER_DATASET_ITEMS_URL=...
+# or via this config key: apify.weather_dataset_items_url.
 apify:
   # Actor IDs for weather data collection (example actors - replace with actual ones)
   weather_actor: "apify/weather-scraper"
   historical_actor: "apify/noaa-climate-data"
   polymarket_actor: "apify/polymarket-scraper"
+
+  # Apify dataset items endpoint (recommended for run-sync-get-dataset-items)
+  # Example (paste your endpoint URL here):
+  # weather_dataset_items_url: "https://api.apify.com/v2/actors/<actor>/run-sync-get-dataset-items?token=..."
+  weather_dataset_items_url: "" 
+
 
 # Output settings
 output:

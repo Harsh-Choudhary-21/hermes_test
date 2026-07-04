@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hermes Weather Polymarket AI Agent Dashboard</title>
+    <!-- Import Chart.js for data visualization -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="stylesheet" href="/static/css/styles.css">
+</head>
+<body>
+
+    <!-- Notification toast banner -->
+    <div id="notification-banner" class="notification-banner"></div>
+
+    <div style="max-width: 1440px; margin: 0 auto;">
+        
+        <!-- Header -->
+        <header>
+            <div class="logo-container">
+                <span class="logo-icon">🔮</span>
+                <div class="logo-text">
+                    <h1>Hermes Weather Agent</h1>
+                    <p>Polymarket Trading & Risk Analysis System</p>
+                </div>
+            </div>
+            
+            <div class="controls-container">
+                <!-- Sim date status -->
+                <div class="sim-date-badge">
+                    <span>📅</span>
+                    <span>Sim Date:</span>
+                    <span id="sim-date">Loading...</span>
+                </div>
+
+                <div class="telegram-status-box">
+                    <span class="tg-active-indicator"></span>
+                    <span>Telegram Bot Active</span>
+                </div>
+                
+                <!-- Trading flow control buttons -->
+                <button id="btn-scan" class="btn">🔍 Scan Markets</button>
+                <button id="btn-tick" class="btn btn-primary">⏭ Next Day (Resolve)</button>
+                <button id="btn-auto-trade" class="btn btn-toggle">🤖 Auto-Trading: OFF</button>
+                <button id="btn-reset" class="btn btn-danger btn-small" title="Reset portfolio balance">Reset</button>
+            </div>
+        </header>
+
+        <!-- Stats Overview Row -->
+        <div class="stats-grid">
+            <div class="panel stat-card equity">
+                <div class="stat-label">Total Portfolio Equity</div>
+                <div id="val-equity" class="stat-value">$10,000.00</div>
+                <div class="stat-sub">Cash + Position Values</div>
+            </div>
+            
+            <div class="panel stat-card cash">
+                <div class="stat-label">Available Cash</div>
+                <div id="val-cash" class="stat-value">$10,000.00</div>
+                <div class="stat-sub">Available for new bets</div>
+            </div>
+            
+            <div class="panel stat-card exposure">
+                <div class="stat-label">Risk Exposure</div>
+                <div id="val-exposure" class="stat-value">$0.00</div>
+                <div class="stat-sub">Active open capital</div>
+            </div>
+            
+            <div class="panel stat-card pnl">
+                <div class="stat-label">Total Realized PnL</div>
+                <div id="val-pnl" class="stat-value">$0.00</div>
+                <div id="sub-pnl" class="stat-sub positive">+0.0% ROI</div>
+            </div>
+            
+            <div class="panel stat-card win-rate">
+                <div class="stat-label">Agent Win Rate</div>
+                <div id="val-winrate" class="stat-value">0%</div>
+                <div id="sub-winrate" class="stat-sub">Across 0 resolved bets</div>
+            </div>
+        </div>
+
+        <!-- 5 Cities Live Panel -->
+        <div>
+            <h2 class="cities-section-title">🌤️ Active Weather Markets (5 Cities)</h2>
+            <div id="cities-grid" class="cities-grid">
+                <!-- Javascript will inject city weather cards here -->
+                <div class="panel" style="grid-column: 1 / -1; text-align: center; color: var(--text-muted); padding: 3rem 0;">
+                    Loading weather markets and predictions...
+                </div>
+            </div>
+        </div>
+
+        <!-- Middle Section: Performance Chart & Risk breakdown -->
+        <div class="mid-section">
+            
+            <!-- Left Chart -->
+            <div class="panel">
+                <div class="chart-header">
+                    <h2 style="font-size: 1.25rem; font-weight: 700;">📈 Portfolio Equity Curve</h2>
+                    <span class="badge-outline">Live Simulation</span>
+                </div>
+                <div class="chart-container">
+                    <canvas id="equity-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Right Risk Manager -->
+            <div class="panel">
+                <div class="risk-header">
+                    <h2 style="font-size: 1.25rem; font-weight: 700;">🛡️ Risk Profile & Hedging Analysis</h2>
+                    <span class="badge-outline" style="color: var(--color-warning); border-color: rgba(245,158,11,0.3);">Kelly Criteria</span>
+                </div>
+                <div id="risk-stats-breakdown">
+                    <!-- Javascript will inject risk metrics here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Section: Tabs panel for Positions and History -->
+        <div class="panel table-panel">
+            <div class="table-header-row">
+                <div class="table-tabs">
+                    <button id="tab-positions" class="table-tab-btn active">💼 Active Positions</button>
+                    <button id="tab-history" class="table-tab-btn">📜 Transaction Ledger</button>
+                </div>
+                <span style="font-size: 0.75rem; color: var(--text-muted);">Paper Trading Sandbox</span>
+            </div>
+
+            <!-- Active Positions View -->
+            <div class="responsive-table">
+                <table id="table-positions-view">
+                    <thead>
+                        <tr>
+                            <th>City/Market</th>
+                            <th>Outcome Bet</th>
+                            <th>Purchase Price</th>
+                            <th>Current Price</th>
+                            <th>Contracts Held</th>
+                            <th>Invested Amt</th>
+                            <th>Open PnL</th>
+                            <th>Actions / Hedging</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Inject active positions -->
+                    </tbody>
+                </table>
+                
+                <!-- History View (Hidden by default) -->
+                <table id="table-history-view" style="display: none;">
+                    <thead>
+                        <tr>
+                            <th>Timestamp</th>
+                            <th>City/Market</th>
+                            <th>Operation</th>
+                            <th>Price</th>
+                            <th>Contracts</th>
+                            <th>Amount</th>
+                            <th>Realized PnL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <!-- Inject trade ledger -->
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- Trade execution Popup Modal -->
+    <div id="trade-modal" class="modal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>Submit Paper Trade</h3>
+                <button class="close-btn">&times;</button>
+            </div>
+            
+            <div class="form-group">
+                <label>Market</label>
+                <div id="modal-market-question" style="font-size: 0.85rem; font-weight: 600; line-height: 1.4; color: var(--text-primary);">Question</div>
+                <div id="modal-city-name" style="font-size: 0.7rem; color: var(--text-muted); margin-top: 2px;">City Name</div>
+            </div>
+            
+            <div style="display: flex; gap: 1rem; margin-bottom: 1.25rem;">
+                <div style="flex: 1;">
+                    <label>Contract Type</label>
+                    <span id="modal-outcome-badge" class="pos-outcome-badge YES">YES</span>
+                </div>
+                <div style="flex: 1;">
+                    <label>Contract Price</label>
+                    <strong id="modal-price" style="font-size: 1.1rem; color: var(--text-primary);">$0.50</strong>
+                </div>
+            </div>
+            
+            <div class="form-group">
+                <label>Bet Amount (USD)</label>
+                <input type="number" id="trade-amount" min="5" step="5" value="100.00">
+                <div id="modal-warning-text" style="color: var(--color-danger); font-size: 0.75rem; margin-top: 4px; display: none;">Warning</div>
+            </div>
+
+            <div class="trade-details-summary">
+                <div class="trade-details-row">
+                    <span>Contracts to receive:</span>
+                    <strong id="modal-contracts-qty">0.00</strong>
+                </div>
+                <div class="trade-details-row">
+                    <span>Max Payout:</span>
+                    <strong>$<span id="modal-contracts-qty">0.00</span></strong>
+                </div>
+                <div class="trade-details-row" style="border-top: 1px solid rgba(255,255,255,0.05); padding-top: 4px; margin-top: 4px;">
+                    <span>Trading environment:</span>
+                    <strong style="color: var(--accent-cyan);">Paper Trade</strong>
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 0.5rem; justify-content: flex-end;">
+                <button id="btn-cancel-trade" class="btn">Cancel</button>
+                <button id="btn-submit-trade" class="btn btn-primary">Confirm Trade</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Scripts link -->
+    <script src="/static/js/app.js"></script>
+</body>
+</html>

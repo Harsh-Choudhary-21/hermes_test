@@ -73,66 +73,244 @@ class WeatherPolymarketAgent:
             'noaa': os.getenv('NOAA_TOKEN')
         }
         
-    def get_weather_data(self, location: dict, forecast_hours: int = 24) -> dict:
+    def _fetch_apify_dataset_items(self, dataset_items_url: str, timeout_s: int = 20) -> list:
+        """Fetch Apify dataset items via a dataset items endpoint.
+
+        Expected: `run-sync-get-dataset-items`-style endpoints, which return JSON array of items.
         """
-        Get weather data from various sources.
-        In a real implementation, this would use Apify actors or direct API calls.
-        For this example, we'll generate realistic mock data.
+        logger.info("Fetching weather data via Apify dataset items")
+        resp = requests.get(dataset_items_url, timeout=timeout_s)
+        resp.raise_for_status()
+        data = resp.json()
+        # Some Apify endpoints may return {items: [...]}.
+        if isinstance(data, dict):
+            if 'items' in data and isinstance(data['items'], list):
+                return data['items']
+            # otherwise best-effort: if dict with array values, take first list
+            for v in data.values():
+                if isinstance(v, list):
+                    return v
+            return []
+        return data if isinstance(data, list) else []
+
+    def _map_apify_item_to_forecast_hour(self, item: dict) -> Optional[dict]:
+        """Best-effort mapping from arbitrary Apify dataset item to agent forecast schema."""
+        if not isinstance(item, dict):
+            return None
+
+        # Temperature: try multiple common keys
+        temp_c = item.get('tempC')
+        if temp_c is None:
+            temp_c = item.get('temperature')
+        if temp_c is None:
+            # sometimes might be fahrenheit
+            temp_f = item.get('tempF')
+            if temp_f is not None:
+                temp_c = (float(temp_f) - 32) * 5 / 9
+
+        # Precipitation probability: often 0-1 or 0-100; normalize to percentage-like behavior used by agent.
+        precip = item.get('precipChance', item.get('precipitation_probability'))
+        if precip is None:
+            precip = item.get('precipProbability')
+
+        precip_prob = None
+        if precip is not None:
+            try:
+                p = float(precip)
+                # Heuristic: if 0-1, convert to 0-100. If already 0-100 keep.
+                precip_prob = p * 100 if 0.0 <= p <= 1.0 else p
+            except Exception:
+                precip_prob = None
+
+        # Humidity
+        humidity = item.get('humidity')
+        if humidity is None:
+            humidity = item.get('hum')
+
+        # Wind speed
+        wind_speed = item.get('windSpeed', item.get('wind_speed'))
+        if wind_speed is None:
+            wind_speed = item.get('wind')
+
+        # Weather condition mapping
+        cond = item.get('conditions', item.get('condition', item.get('weather_condition')))
+        if isinstance(cond, dict):
+            cond = cond.get('value')
+        if not cond:
+            cond = 'clear'
+        cond_str = str(cond).lower()
+        if 'rain' in cond_str:
+            weather_condition = 'rain'
+        elif 'snow' in cond_str:
+            weather_condition = 'snow'
+        elif 'cloud' in cond_str:
+            weather_condition = 'clouds'
+        elif 'mist' in cond_str or 'fog' in cond_str:
+            weather_condition = 'mist'
+        else:
+            weather_condition = 'clear'
+
+        # Timestamp: try common keys, else omit
+        t = item.get('time') or item.get('datetime') or item.get('date')
+        time_iso = None
+        if t:
+            time_iso = str(t)
+
+        # Convert temperature into Fahrenheit since the agent logic uses °F thresholds (32°F, 85°F).
+        # If temp_c inferred, convert to Fahrenheit.
+        temperature_f = None
+        if temp_c is not None:
+            try:
+                temperature_f = float(temp_c) * 9 / 5 + 32
+            except Exception:
+                temperature_f = None
+
+        if temperature_f is None:
+            return None
+
+        # precipitation amount: optional
+        precip_amount = item.get('precipitation_amount', item.get('precipAmount'))
+        if precip_amount is None:
+            # Heuristic: if precip prob present, approximate amount
+            precip_amount = 0.0 if precip_prob is None else (np.random.exponential(0.1) if precip_prob > 30 else 0.0)
+        try:
+            precip_amount = float(precip_amount)
+        except Exception:
+            precip_amount = 0.0
+
+        # feels_like: optional
+        feels_like_f = item.get('feels_like')
+        if feels_like_f is None:
+            feels_like_f = temperature_f
+        try:
+            feels_like_f = float(feels_like_f)
+        except Exception:
+            feels_like_f = temperature_f
+
+        # wind speed normalization: agent just needs a number
+        try:
+            wind_speed = float(wind_speed) if wind_speed is not None else float(np.random.exponential(5))
+        except Exception:
+            wind_speed = float(np.random.exponential(5))
+
+        # humidity normalization
+        try:
+            humidity = int(humidity) if humidity is not None else int(np.clip(50 + np.random.normal(0, 15), 20, 90))
+        except Exception:
+            humidity = int(np.clip(50 + np.random.normal(0, 15), 20, 90))
+
+        forecast_hour = {
+            'time': time_iso or datetime.now().isoformat(),
+            'temperature': round(float(temperature_f), 1),
+            'feels_like': round(float(feels_like_f), 1),
+            'humidity': humidity,
+            'pressure': float(item.get('pressure', 1013 + np.random.normal(0, 10))),
+            'wind_speed': round(float(wind_speed), 1),
+            'wind_deg': int(item.get('wind_deg', np.random.uniform(0, 360))),
+            'clouds': int(item.get('clouds', np.random.uniform(0, 100))),
+            'precipitation_probability': round(float(precip_prob) if precip_prob is not None else 0.0, 2),
+            'precipitation_amount': round(float(precip_amount), 2),
+            'weather_condition': weather_condition,
+        }
+        return forecast_hour
+
+    def get_weather_data(self, location: dict, forecast_hours: int = 24) -> dict:
+        """Get weather data.
+
+        Default behavior remains mock-generation for stability.
+        Set `USE_APIFY_WEATHER_DATA=1` (or config flag) to enable Apify.
         """
         logger.info(f"Fetching weather data for {location['name']}")
-        
-        # Generate realistic mock data based on location
+
+        use_apify = False
+        # Priority: env vars
+        env_use = os.getenv('USE_APIFY_WEATHER_DATA')
+        if env_use is not None:
+            use_apify = env_use.strip().lower() in ['1', 'true', 'yes', 'y', 'on']
+        else:
+            # fallback: config flag if present
+            use_apify = bool(self.config.get('use_apify_weather_data', False))
+
+        dataset_items_url = os.getenv('APIFY_WEATHER_DATASET_ITEMS_URL') or self.config.get('apify', {}).get('weather_dataset_items_url')
+
+        if use_apify and dataset_items_url:
+            try:
+                items = self._fetch_apify_dataset_items(dataset_items_url)
+                mapped = []
+                for it in items:
+                    mapped_hour = self._map_apify_item_to_forecast_hour(it)
+                    if mapped_hour is not None:
+                        mapped.append(mapped_hour)
+                    if len(mapped) >= forecast_hours:
+                        break
+
+                if not mapped:
+                    raise RuntimeError('Apify returned no mappable forecast items')
+
+                # Current weather: first element
+                current = mapped[0].copy()
+
+                temps = [h['temperature'] for h in mapped if h.get('temperature') is not None]
+                historical_avg = float(np.mean(temps)) if temps else 70.0
+
+                return {
+                    'location': location,
+                    'current': current,
+                    'forecast': mapped,
+                    'historical_average': historical_avg,
+                    'timestamp': datetime.now().isoformat(),
+                    'data_source': 'apify'
+                }
+            except Exception as e:
+                # Do not affect existing behavior: fall back to mock.
+                logger.error(f"Apify weather fetch failed; falling back to mock. Error: {e}")
+
+        # ---------------- Mock fallback (existing behavior) ----------------
         base_temp = location['lat'] * 2 - 10  # Rough temperature estimate based on latitude
         if location['lat'] > 0:  # Northern hemisphere
             base_temp += 15
         else:  # Southern hemisphere
             base_temp += 25
-            
-        # Generate forecast data
+
         forecast_data = []
         base_time = datetime.now()
         
         for i in range(forecast_hours):
             hour_offset = timedelta(hours=i)
             forecast_time = base_time + hour_offset
-            
-            # Add daily temperature variation
+
             hour_of_day = forecast_time.hour
             temp_variation = 5 * np.sin((hour_of_day - 6) * np.pi / 12)  # Peak at 2 PM
             temp = base_temp + temp_variation + np.random.normal(0, 2)
-            
-            # Precipitation probability (higher in afternoon)
+
             precip_base = 0.3 if 12 <= hour_of_day <= 18 else 0.1
             precip_prob = min(0.9, max(0.0, precip_base + np.random.normal(0, 0.1)))
-            
+
             forecast_data.append({
                 'time': forecast_time.isoformat(),
-                'temperature': round(temp, 1),
-                'feels_like': round(temp + np.random.normal(0, 1), 1),
+                'temperature': round(float(temp), 1),
+                'feels_like': round(float(temp + np.random.normal(0, 1)), 1),
                 'humidity': int(np.clip(50 + np.random.normal(0, 15), 20, 90)),
                 'pressure': round(1013 + np.random.normal(0, 10), 1),
                 'wind_speed': round(np.random.exponential(5), 1),
                 'wind_deg': int(np.random.uniform(0, 360)),
                 'clouds': int(np.random.uniform(0, 100)),
-                'precipitation_probability': round(precip_prob, 2),
+                'precipitation_probability': round(float(precip_prob * 100), 2) if precip_prob <= 1.0 else round(float(precip_prob), 2),
                 'precipitation_amount': round(np.random.exponential(0.1) if precip_prob > 0.3 else 0, 2),
-                'weather_condition': np.random.choice(['clear', 'clouds', 'rain', 'snow', 'mist'], 
+                'weather_condition': np.random.choice(['clear', 'clouds', 'rain', 'snow', 'mist'],
                                                     p=[0.4, 0.3, 0.2, 0.05, 0.05])
             })
-        
-        # Current weather (first hour)
+
         current = forecast_data[0].copy()
-        
-        # Historical climate data (simplified - 30-year averages)
-        # In reality, you'd fetch this from NOAA or similar
-        historical_avg = base_temp + np.random.normal(0, 1)  # Slight variation from "normal"
-        
+        historical_avg = base_temp + np.random.normal(0, 1)
+
         return {
             'location': location,
             'current': current,
             'forecast': forecast_data,
             'historical_average': historical_avg,
-            'timestamp': datetime.now().isoformat()
+            'timestamp': datetime.now().isoformat(),
+            'data_source': 'mock'
         }
     
     def get_polymarket_data(self, query: str = "") -> list:
@@ -216,6 +394,11 @@ class WeatherPolymarketAgent:
         """
         Calculate probability of a specific weather event based on analysis.
         """
+        import math
+        def norm_cdf(x: float, mu: float, sigma: float) -> float:
+            z = (x - mu) / (sigma * math.sqrt(2.0))
+            return 0.5 * (1.0 + math.erf(z))
+
         if event_type == "temperature_exceeds":
             if threshold is None or comparison is None:
                 return 0.5
@@ -224,17 +407,16 @@ class WeatherPolymarketAgent:
             std_temp = 3.0  # Assume 3°F standard deviation
             
             if comparison == "above":
-                # P(T > threshold)
-                from scipy import stats
-                prob = 1 - stats.norm.cdf(threshold, loc=mean_temp, scale=std_temp)
+                # P(T > threshold) = 1 - CDF(threshold)
+                prob = 1 - norm_cdf(threshold, mean_temp, std_temp)
             elif comparison == "below":
-                # P(T < threshold)
-                from scipy import stats
-                prob = stats.norm.cdf(threshold, loc=mean_temp, scale=std_temp)
+                # P(T < threshold) = CDF(threshold)
+                prob = norm_cdf(threshold, mean_temp, std_temp)
             else:
                 prob = 0.5
                 
         elif event_type == "precipitation":
+
             # Use max precipitation probability from forecast
             prob = analysis['max_precipitation_prob']
             
@@ -242,11 +424,11 @@ class WeatherPolymarketAgent:
             # Probability temperature goes below 32°F (0°C)
             mean_temp = analysis['avg_temperature']
             std_temp = 3.0
-            from scipy import stats
-            prob = stats.norm.cdf(32, loc=mean_temp, scale=std_temp)
+            prob = norm_cdf(32, mean_temp, std_temp)
             
         else:
             prob = 0.5  # Default
+
             
         # Adjust based on anomaly
         anomaly = analysis['temperature_anomaly']

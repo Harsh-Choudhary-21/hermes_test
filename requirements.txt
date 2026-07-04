@@ -1,0 +1,7 @@
+flask
+requests
+pyyaml
+pandas
+numpy
+python-dotenv
+python-telegram-bot

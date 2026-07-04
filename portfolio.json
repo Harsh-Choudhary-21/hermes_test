@@ -1,0 +1,102 @@
+{
+  "cash": 9758.695652173914,
+  "positions": [
+    {
+      "id": "35676107",
+      "city": "Paris, FR",
+      "question": "Will there be precipitation in Paris tomorrow?",
+      "outcome": "NO",
+      "purchase_price": 0.15,
+      "quantity": 666.6666666666667,
+      "invested": 100.0,
+      "agent_prob_at_entry": 0.95,
+      "timestamp": "2026-07-04T23:16:16.933484",
+      "hedged": false,
+      "hedge_sibling_id": null
+    }
+  ],
+  "history": [
+    {
+      "id": "1f04c522",
+      "position_id": "17aa0a46",
+      "city": "New York, US",
+      "question": "Will temperature exceed 85\u00b0F in New York today?",
+      "action": "BUY_YES",
+      "price": 0.51,
+      "quantity": 294.11764705882354,
+      "amount": 150.0,
+      "pnl": 0.0,
+      "timestamp": "2026-07-04T23:13:32.845337",
+      "details": "Bought 294.12 YES contracts at $0.51"
+    },
+    {
+      "id": "e5069e02",
+      "position_id": "17aa0a46",
+      "city": "New York, US",
+      "question": "Will temperature exceed 85\u00b0F in New York today?",
+      "action": "RESOLVE",
+      "price": 0.0,
+      "quantity": 294.11764705882354,
+      "amount": 0.0,
+      "pnl": -150.0,
+      "timestamp": "2026-07-04T23:14:08.684197",
+      "details": "Market Resolved: LOSS. Condition: 79.5\u00b0F. Payout: $0.00. PnL: $-150.00"
+    },
+    {
+      "id": "3bb30cac",
+      "position_id": "1bcc1f89",
+      "city": "Paris, FR",
+      "question": "Will there be precipitation in Paris tomorrow?",
+      "action": "BUY_YES",
+      "price": 0.92,
+      "quantity": 108.69565217391303,
+      "amount": 100.0,
+      "pnl": 0.0,
+      "timestamp": "2026-07-04T23:15:26.095574",
+      "details": "Bought 108.70 YES contracts at $0.92"
+    },
+    {
+      "id": "8049cbf1",
+      "position_id": "1bcc1f89",
+      "city": "Paris, FR",
+      "question": "Will there be precipitation in Paris tomorrow?",
+      "action": "RESOLVE",
+      "price": 1.0,
+      "quantity": 108.69565217391303,
+      "amount": 108.69565217391303,
+      "pnl": 8.695652173913032,
+      "timestamp": "2026-07-04T23:15:32.066460",
+      "details": "Market Resolved: WIN. Condition: 47.8% rain chance. Payout: $108.70. PnL: $+8.70"
+    },
+    {
+      "id": "0b872b36",
+      "position_id": "35676107",
+      "city": "Paris, FR",
+      "question": "Will there be precipitation in Paris tomorrow?",
+      "action": "BUY_NO",
+      "price": 0.15,
+      "quantity": 666.6666666666667,
+      "amount": 100.0,
+      "pnl": 0.0,
+      "timestamp": "2026-07-04T23:16:16.933484",
+      "details": "Bought 666.67 NO contracts at $0.15"
+    }
+  ],
+  "equity_history": [
+    {
+      "timestamp": "2026-07-04T23:10:43.778647",
+      "equity": 10000.0,
+      "pnl": 0.0
+    },
+    {
+      "timestamp": "2026-07-04T23:14:08.684197",
+      "equity": 9850.0,
+      "pnl": -150.0
+    },
+    {
+      "timestamp": "2026-07-04T23:15:32.066460",
+      "equity": 9858.695652173914,
+      "pnl": -141.3043478260861
+    }
+  ]
+}
